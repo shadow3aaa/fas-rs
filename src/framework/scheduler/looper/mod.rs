@@ -1,4 +1,4 @@
-// Copyright 2024-2025, dependabot[bot], shadow3aaa
+// Copyright 2024-2026, dependabot[bot], shadow3aaa, fas-rs contributors
 //
 // This file is part of fas-rs.
 //
@@ -21,14 +21,13 @@ mod policy;
 
 use std::time::{Duration, Instant};
 
-use frame_analyzer::Analyzer;
 use likely_stable::{likely, unlikely};
 #[cfg(debug_assertions)]
 use log::debug;
-use log::info;
+use log::{info, warn};
 use policy::{ControllerParams, controll::calculate_control};
 
-use super::{FasData, thermal::Thermal, topapp::TopAppsWatcher};
+use super::{FasData, frame_tracker::FrameTracker, thermal::Thermal, topapp::TopAppsWatcher};
 use crate::{
     Controller,
     api::{trigger_load_fas, trigger_start_fas, trigger_stop_fas, trigger_unload_fas},
@@ -61,7 +60,7 @@ struct FasState {
 }
 
 struct AnalyzerState {
-    analyzer: Analyzer,
+    analyzer: FrameTracker,
     restart_counter: u8,
     restart_timer: Instant,
 }
@@ -87,12 +86,17 @@ pub struct Looper {
 
 impl Looper {
     pub fn new(
-        analyzer: Analyzer,
+        analyzer: FrameTracker,
         config: Config,
         node: Node,
         extension: Extension,
         controller: Controller,
     ) -> Self {
+        let therminal = Thermal::new().unwrap_or_else(|e| {
+            warn!("Failed to initialize thermal monitor ({e}); continuing without thermal offset");
+            Thermal::empty()
+        });
+
         Self {
             analyzer_state: AnalyzerState {
                 analyzer,
@@ -102,7 +106,7 @@ impl Looper {
             config,
             node,
             extension,
-            therminal: Thermal::new().unwrap(),
+            therminal,
             windows_watcher: TopAppsWatcher::new(),
             cleaner: Cleaner::new(),
             fas_state: FasState {

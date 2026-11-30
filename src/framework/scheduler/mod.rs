@@ -1,4 +1,4 @@
-// Copyright 2024-2025, shadow3aaa
+// Copyright 2024-2026, shadow3aaa, fas-rs contributors
 //
 // This file is part of fas-rs.
 //
@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License along
 // with fas-rs. If not, see <https://www.gnu.org/licenses/>.
 
+mod frame_tracker;
 mod looper;
 mod thermal;
 mod topapp;
@@ -29,7 +30,7 @@ use super::{
 };
 use crate::Controller;
 
-use frame_analyzer::Analyzer;
+use frame_tracker::FrameTracker;
 use looper::Looper;
 
 #[derive(Debug, Clone, Copy)]
@@ -75,7 +76,7 @@ impl Scheduler {
             .ok_or(Error::SchedulerMissing("Controller"))?;
 
         let node = Node::init()?;
-        let analyzer = Analyzer::new()?;
+        let analyzer = FrameTracker::new()?;
 
         Looper::new(analyzer, config, node, extension, controller).enter_loop()
     }

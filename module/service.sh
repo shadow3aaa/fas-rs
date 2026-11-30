@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Copyright 2023-2025, dependabot[bot], shadow3, shadow3aaa
+# Copyright 2023-2026, dependabot[bot], shadow3, shadow3aaa, fas-rs contributors
 #
 # This file is part of fas-rs.
 #
@@ -16,24 +16,29 @@
 # You should have received a copy of the GNU General Public License along
 # with fas-rs. If not, see <https://www.gnu.org/licenses/>.
 
-MODDIR=${0%/*}
+MODDIR="${0%/*}"
 DIR=/sdcard/Android/fas-rs
-MERGE_FLAG=$DIR/.need_merge
-LOG=$DIR/fas_log.txt
+MERGE_FLAG="$DIR/.need_merge"
+LOG="$DIR/fas_log.txt"
 
-sh $MODDIR/vtools/init_vtools.sh $(realpath $MODDIR/module.prop)
+sh "$MODDIR/vtools/init_vtools.sh" "$(realpath "$MODDIR/module.prop")"
 
 resetprop fas-rs-installed true
 
-until [ -d $DIR ]; do
+until [ -d "$DIR" ]; do
 	sleep 1
 done
 
-if [ -f $MERGE_FLAG ]; then
-	$MODDIR/fas-rs merge $MODDIR/games.toml >$DIR/.update_games.toml
-	rm $MERGE_FLAG
-	mv $DIR/.update_games.toml $DIR/games.toml
+if [ -f "$MERGE_FLAG" ]; then
+	"$MODDIR/fas-rs" merge "$MODDIR/games.toml" >"$DIR/.update_games.toml"
+	rm -f "$MERGE_FLAG"
+	mv "$DIR/.update_games.toml" "$DIR/games.toml"
 fi
 
-killall fas-rs
-RUST_BACKTRACE=1 nohup $MODDIR/fas-rs run $MODDIR/games.toml >$LOG 2>&1 &
+if command -v killall >/dev/null 2>&1; then
+	killall fas-rs 2>/dev/null || true
+else
+	pkill -x fas-rs 2>/dev/null || true
+fi
+
+RUST_BACKTRACE=1 nohup "$MODDIR/fas-rs" run "$MODDIR/games.toml" >"$LOG" 2>&1 &

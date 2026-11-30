@@ -1,4 +1,4 @@
-// Copyright 2024-2025, shadow3aaa
+// Copyright 2024-2026, shadow3aaa, fas-rs contributors
 //
 // This file is part of fas-rs.
 //
@@ -30,6 +30,15 @@ pub struct Thermal {
 }
 
 impl Thermal {
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            target_fps_offset: 0.0,
+            core_temperature: 0,
+            nodes: Vec::new(),
+        }
+    }
+
     pub fn new() -> Result<Self> {
         let mut nodes = Vec::new();
         for device in fs::read_dir("/sys/devices/virtual/thermal")? {
@@ -38,9 +47,15 @@ impl Thermal {
             let Ok(device_type) = fs::read_to_string(device_type) else {
                 continue;
             };
-            if device_type.contains("cpu-")
-                || device_type.contains("soc_max")
-                || device_type.contains("mtktscpu")
+            let trimmed = device_type.trim();
+            if trimmed.contains("cpu-")
+                || trimmed.contains("cpu_")
+                || trimmed.contains("cpuss-")
+                || trimmed.contains("soc_max")
+                || trimmed.contains("soc_therm")
+                || trimmed.contains("soc-thermal")
+                || trimmed.contains("mtktscpu")
+                || matches!(trimmed, "BIG" | "MID" | "LITTLE")
             {
                 nodes.push(device.path().join("temp"));
             }

@@ -1,4 +1,4 @@
-// Copyright 2023-2025, shadow3, shadow3aaa
+// Copyright 2023-2026, shadow3, shadow3aaa, fas-rs contributors
 //
 // This file is part of fas-rs.
 //
@@ -54,6 +54,12 @@ static GLOBAL: MiMalloc = MiMalloc;
 
 const USER_CONFIG: &str = "/sdcard/Android/fas-rs/games.toml";
 
+const BACKGROUND_CGROUP_PATHS: &[&str] = &[
+    "/dev/cpuset/background/cgroup.procs",
+    "/sys/fs/cgroup/background/cgroup.procs",
+    "/dev/cpuset/system-background/cgroup.procs",
+];
+
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().collect();
 
@@ -95,8 +101,12 @@ where
 
     let std_path = std_path.as_ref();
 
-    let self_pid = process::id();
-    let _ = fs::write("/dev/cpuset/background/cgroup.procs", self_pid.to_string());
+    let self_pid = process::id().to_string();
+    for cgroup_path in BACKGROUND_CGROUP_PATHS {
+        if fs::write(cgroup_path, &self_pid).is_ok() {
+            break;
+        }
+    }
 
     let config = Config::new(USER_CONFIG, std_path)?;
     let cpu = Controller::new()?;
