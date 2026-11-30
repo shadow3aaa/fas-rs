@@ -1,4 +1,4 @@
-// Copyright 2024-2025, shadow3aaa
+// Copyright 2024-2026, shadow3aaa, fas-rs contributors
 //
 // This file is part of fas-rs.
 //
@@ -28,6 +28,17 @@ use libc::{MS_BIND, MS_REC, mount, umount, umount2};
 
 use crate::framework::error::Result;
 
+fn mask_file_path(value: &str) -> String {
+    // Modern Android 15-17 A/B devices often lack a writable `/cache` partition.
+    // Prefer `/dev/fas_rs` (tmpfs, always writable when the daemon runs) and fall
+    // back to `/cache` if needed.
+    let dev_dir = Path::new("/dev/fas_rs");
+    if dev_dir.is_dir() {
+        return format!("/dev/fas_rs/.mount_mask_{value}");
+    }
+    format!("/cache/mount_mask_{value}")
+}
+
 fn lock_value<P, S>(path: P, value: S)
 where
     P: AsRef<Path>,
@@ -36,15 +47,20 @@ where
     let value = value.as_ref();
     let path = path.as_ref();
 
+    if !path.exists() {
+        return;
+    }
+
     let path_str = path.display().to_string();
-    let mount_path = format!("/cache/mount_mask_{value}");
+    let mount_path = mask_file_path(value);
 
     let _ = unmount(&path_str);
     let _ = set_permissions(path, PermissionsExt::from_mode(0o644));
     let _ = fs::write(&path_str, value);
     let _ = set_permissions(path, PermissionsExt::from_mode(0o444));
-    let _ = fs::write(&mount_path, value);
-    let _ = mount_bind(&mount_path, &path_str);
+    if fs::write(&mount_path, value).is_ok() {
+        let _ = mount_bind(&mount_path, &path_str);
+    }
 }
 
 fn mount_bind(src_path: &str, dest_path: &str) -> Result<()> {

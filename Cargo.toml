@@ -1,4 +1,4 @@
-# Copyright 2023-2025, YuSaki丶Kanade, dependabot[bot], shadow3, shadow3aaa
+# Copyright 2023-2026, YuSaki丶Kanade, dependabot[bot], shadow3, shadow3aaa, fas-rs contributors
 #
 # This file is part of fas-rs.
 #
@@ -20,9 +20,9 @@ members = ["xtask"]
 
 [package]
 name = "fas-rs"
-version = "4.9.1"
+version = "4.9.2"
 edition = "2024"
-description = "Frame aware scheduling for android. Requires kernel ebpf support."
+description = "Frame aware scheduling for Android 12-17. Requires kernel ebpf/uprobe support."
 authors = ["shadow3"]
 license = "GPL-3.0"
 readme = "README.md"

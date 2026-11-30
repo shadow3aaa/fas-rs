@@ -1,4 +1,4 @@
-// Copyright 2025-2025, shadow3, shadow3aaa
+// Copyright 2025-2026, shadow3, shadow3aaa, fas-rs contributors
 //
 // This file is part of fas-rs.
 //
@@ -21,7 +21,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use libc::{_SC_CLK_TCK, sysconf};
 
 #[derive(Debug, Clone, Copy)]
@@ -49,9 +49,13 @@ impl UsageTracker {
         let new_cputime = get_thread_cpu_time(self.pid, self.tid)?;
         let elapsed_ticks = self.read_timer.elapsed().as_secs_f64() * tick_per_sec as f64;
         self.read_timer = Instant::now();
-        let cputime_slice = new_cputime - self.last_cputime;
+        let cputime_slice = new_cputime.saturating_sub(self.last_cputime);
         self.last_cputime = new_cputime;
-        self.current_usage = cputime_slice as f64 / elapsed_ticks;
+        self.current_usage = if elapsed_ticks > 0.0 {
+            cputime_slice as f64 / elapsed_ticks
+        } else {
+            0.0
+        };
         Ok(self.current_usage)
     }
 }
@@ -163,8 +167,20 @@ fn get_thread_ids(pid: i32) -> Result<Vec<i32>> {
 fn get_thread_cpu_time(pid: i32, tid: i32) -> Result<u64> {
     let stat_path = format!("/proc/{pid}/task/{tid}/stat");
     let stat_content = fs::read_to_string(stat_path)?;
-    let parts: Vec<&str> = stat_content.split_whitespace().collect();
-    let utime = parts[13].parse::<u64>().unwrap_or(0);
-    let stime = parts[14].parse::<u64>().unwrap_or(0);
+    // Parse fields after the closing ')' of `comm` so thread names containing spaces
+    // never shift utime (field 14 -> index 11 after ')') or stime (field 15 -> index 12).
+    let after_comm = stat_content
+        .rfind(')')
+        .and_then(|idx| stat_content.get(idx + 1..))
+        .context("Malformed /proc stat entry")?;
+    let parts: Vec<&str> = after_comm.split_whitespace().collect();
+    let utime = parts
+        .get(11)
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(0);
+    let stime = parts
+        .get(12)
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(0);
     Ok(utime + stime)
 }
