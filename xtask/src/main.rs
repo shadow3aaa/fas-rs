@@ -23,7 +23,7 @@ use std::{
     process::{self, Command},
 };
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use clap::{Parser, Subcommand};
 use fs_extra::{dir, file};
 use zip::{CompressionMethod, write::FileOptions};
@@ -139,7 +139,7 @@ fn build(release: bool, verbose: bool) -> Result<()> {
         cargo.arg("--verbose");
     }
 
-    cargo.spawn()?.wait()?;
+    ensure!(cargo.status()?.success(), "Android build failed");
 
     let module_dir = module_dir();
     dir::copy(
@@ -198,7 +198,7 @@ fn check(release: bool, verbose: bool) -> Result<()> {
         cargo.arg("--verbose");
     }
 
-    cargo.spawn()?.wait()?;
+    ensure!(cargo.status()?.success(), "Android check failed");
 
     Ok(())
 }
@@ -285,13 +285,19 @@ fn webroot_dir() -> PathBuf {
 
 fn build_webui() -> Result<()> {
     let npm = || {
-        let mut command = Command::new("npm");
+        let mut command = Command::new(if cfg!(windows) { "npm.cmd" } else { "npm" });
         command.current_dir("webui");
         command
     };
 
-    npm().arg("install").spawn()?.wait()?;
-    npm().args(["run", "build"]).spawn()?.wait()?;
+    ensure!(
+        npm().arg("install").status()?.success(),
+        "npm install failed"
+    );
+    ensure!(
+        npm().args(["run", "build"]).status()?.success(),
+        "WebUI build failed"
+    );
 
     Ok(())
 }
