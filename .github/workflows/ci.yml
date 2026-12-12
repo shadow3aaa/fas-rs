@@ -23,107 +23,53 @@ on:
     branches: ["master"]
 env:
   CARGO_TERM_COLOR: always
+  # binder_ndk_sys uses an unversioned bindgen target, rejected by NDK r30.
+  NDK_VERSION: 27.0.12077973
 jobs:
-  release-build:
+  build:
+    name: ${{ matrix.profile }}-build
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debug, release]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Setup ndk
         run: |
-          ndk_url=$(wget -qO- https://github.com/android/ndk/releases/latest | grep -e 'https://dl.google.com/android/repository/android-ndk-.*-linux.zip' | sed -n 's/.*<a href="\([^"]*\)".*/\1/p')
-          wget -O ndk.zip $ndk_url -nv
-          mkdir -p ~/ndk_temp
-          unzip ndk.zip -d ~/ndk_temp 2>&1 > /dev/null
-          mv ~/ndk_temp/*/* ~/ndk_temp
+          sdkmanager --install "ndk;$NDK_VERSION"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - name: Setup rust toolchains
         run: |
           rustup default nightly
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          rustup target add aarch64-linux-android
           rustup component add rust-src
-          rustup update
       - uses: Swatinem/rust-cache@v2
       - name: Install cargo ndk
-        run: cargo install cargo-ndk
-      - name: Setup WebUI Deps
-        run: |
-          npm install next@latest react@latest react-dom@latest
-          cd webui
-          npm install
+        run: cargo install cargo-ndk --version 4.1.2 --locked
       - name: Other deps
         run: |
           sudo apt update
-          sudo apt install gcc-multilib
+          sudo apt install -y gcc-multilib
       - name: Build
-        run: |
-          export ANDROID_NDK_HOME=$(realpath ~/ndk_temp)
-          export ANDROID_NDK_ROOT=$ANDROID_NDK_HOME
-          cargo xtask build -r -v
-      - name: Cleanup
-        run: rm -rf ~/ndk_temp
+        run: cargo xtask build ${{ matrix.profile == 'release' && '--release' || '' }}
       - name: Prepare artifacts
         run: |
-          mkdir -p output/artifact/release
-          unzip "output/fas-rs(release).zip" -d output/artifact/release
-      - name: Upload release version
+          unzip -q "output/fas-rs(${{ matrix.profile }}).zip" -d output/artifact
+          for file in fas-rs module.prop webroot/index.html; do test -s "output/artifact/$file"; done
+      - name: Upload module
         uses: actions/upload-artifact@v4
         with:
-          name: fas-rs(release)
+          name: fas-rs(${{ matrix.profile }})
           compression-level: 9
-          path: output/artifact/release
-  
-  debug-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup ndk
-        run: |
-          ndk_url=$(wget -qO- https://github.com/android/ndk/releases/latest | grep -e 'https://dl.google.com/android/repository/android-ndk-.*-linux.zip' | sed -n 's/.*<a href="\([^"]*\)".*/\1/p')
-          wget -O ndk.zip $ndk_url -nv
-          mkdir ~/ndk_temp
-          unzip ndk.zip -d ~/ndk_temp 2>&1 > /dev/null
-          mv ~/ndk_temp/*/* ~/ndk_temp
-      - name: Setup rust toolchains
-        run: |
-          rustup default nightly
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-          rustup component add rust-src
-          rustup update
-      - uses: Swatinem/rust-cache@v2
-      - name: Install cargo ndk
-        run: cargo install cargo-ndk
-      - name: Setup WebUI Deps
-        run: |
-          npm install next@latest react@latest react-dom@latest
-          cd webui
-          npm install
-      - name: Other deps
-        run: |
-          sudo apt update
-          sudo apt install gcc-multilib
-      - name: Build
-        run: |
-          export ANDROID_NDK_HOME=$(realpath ~/ndk_temp)
-          export ANDROID_NDK_ROOT=$ANDROID_NDK_HOME
-    
-          cargo xtask build -v
-      - name: Prepare artifacts
-        run: |
-          mkdir -p output/artifact/debug
-          unzip "output/fas-rs(debug).zip" -d output/artifact/debug
-      - name: Upload debug version
-        uses: actions/upload-artifact@v4
-        with:
-          name: fas-rs(debug)
-          compression-level: 9
-          path: output/artifact/debug
+          path: output/artifact
   
   push_to_ci_group:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     name: Push to CI Group
-    needs:
-      - debug-build
-      - release-build
+    needs: build
     steps:
       - name: Download Artifacts
         uses: actions/download-artifact@v4
