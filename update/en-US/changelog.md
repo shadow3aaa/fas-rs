@@ -1,6 +1,4 @@
-# v4.9.1
+# v4.9.2
 
-- Added support for Android 16
-- Changed the version number calculation method
-- Improved the web UI
-- Updated dependencies
+- Fixed frame time collection on Android 17 so FAS can activate in games.
+- Fixed foreground game detection on devices with multiple displays.
