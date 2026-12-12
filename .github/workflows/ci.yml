@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: ndk;${{ env.NDK_VERSION }}
       - name: Setup ndk
@@ -50,6 +50,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install cargo ndk
         run: cargo install cargo-ndk --version 4.1.2 --locked
+      - name: Install bpf-linker for frame-analyzer
+        run: |
+          curl -fsSL --retry 3 -o bpf-linker.tar.zst https://github.com/aya-rs/bpf-linker/releases/download/v0.13.0/bpf-linker-x86_64-unknown-linux-musl.tar.zst
+          echo '0e9b2b30f68898177f1cb6f0ecbfa909a82479473a49a0ef66529fd088e3e410  bpf-linker.tar.zst' | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar --zstd -xf bpf-linker.tar.zst -C "$HOME/.local/bin"
+          "$HOME/.local/bin/bpf-linker" --version
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Other deps
         run: |
           sudo apt update
